@@ -1,480 +1,237 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pixel Pet Lite 🐾</title>
+    <title>Pixel Pet: ARC Legends 💎</title>
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
     <style>
-        :root {
-            --bg-desktop: #2c3e50;
-            --bg-game: #fdf6e3; /* Creme suave */
-            --primary: #ff6b6b;
-            --secondary: #4ecdc4;
-            --tertiary: #ffe66d;
-            --text: #2d3436;
-            --shadow: 4px 4px 0px rgba(0,0,0,0.2);
-        }
-
-        * {
-            box-sizing: border-box;
-            user-select: none;
-        }
-
-        body {
-            margin: 0;
-            font-family: 'VT323', monospace;
-            background-color: var(--bg-desktop);
-            /* Padrão de fundo quadriculado para Desktop */
-            background-image: radial-gradient(#34495e 15%, transparent 16%), radial-gradient(#34495e 15%, transparent 16%);
-            background-size: 20px 20px;
-            background-position: 0 0, 10px 10px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            color: var(--text);
-        }
-
-        /* Container que simula o celular/console */
+        :root { --bg-game: #fdf6e3; --primary: #ff6b6b; --text: #2d3436; }
+        body { background-color: #2c3e50; font-family: 'VT323', monospace; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; color: var(--text); }
+        
         #game-container {
-            width: 100%;
-            max-width: 450px;
-            background-color: var(--bg-game);
-            height: 100vh;
-            max-height: 850px;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            overflow: hidden;
+            width: 100%; max-width: 450px; background-color: var(--bg-game);
+            height: 95vh; border-radius: 20px; border: 8px solid #333;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5); display: flex; flex-direction: column; position: relative; overflow: hidden;
         }
 
-        /* Ajuste para Desktop (borda e sombra) */
-        @media (min-width: 451px) {
-            #game-container {
-                height: 90vh;
-                border-radius: 20px;
-                border: 8px solid #333;
-                box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-            }
-        }
-
-        /* --- CABEÇALHO --- */
-        header {
-            padding: 15px;
-            background: #ffeaa7;
-            border-bottom: 4px solid #333;
-        }
-
-        .top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-            font-size: 1.5rem;
-        }
-
-        .edit-name { cursor: pointer; border-bottom: 2px dashed #333; }
-
-        .status-bars { display: flex; flex-direction: column; gap: 8px; }
+        header { padding: 15px; background: #ffeaa7; border-bottom: 4px solid #333; }
+        .top-row { display: flex; justify-content: space-between; align-items: center; font-size: 1.4rem; }
         
-        .bar-container {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 1.2rem;
-        }
+        .btn-wallet { background: #6c5ce7; color: white; border: 2px solid #333; padding: 5px 10px; cursor: pointer; font-family: inherit; font-size: 1rem; }
+        .btn-wallet.connected { background: #00b894; color: black; }
+
+        .status-bars { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+        .bar-row { display: flex; align-items: center; gap: 5px; }
+        .bar-bg { flex: 1; height: 15px; background: #ddd; border: 2px solid #333; border-radius: 10px; overflow: hidden; }
+        .fill { height: 100%; width: 100%; transition: width 0.5s; }
+
+        #scene { flex: 1; background: #81ecec; display: flex; justify-content: center; align-items: center; border-bottom: 4px solid #333; position: relative; flex-direction: column; }
         
-        .progress-bg {
-            flex: 1;
-            height: 20px;
-            background: #ddd;
-            border: 2px solid #333;
-            border-radius: 10px;
-            overflow: hidden;
+        #pet { 
+            font-size: 8rem; cursor: pointer; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.2));
+            animation: bounce 1.5s infinite ease-in-out; transition: transform 0.1s;
         }
-
-        .progress-fill {
-            height: 100%;
-            width: 100%;
-            transition: width 0.5s ease, background-color 0.3s;
-        }
-
-        /* Cores das barras */
-        #bar-hunger { background-color: #ff7675; }
-        #bar-hygiene { background-color: #74b9ff; }
-        #bar-fun { background-color: #55efc4; }
-
-        /* --- CENÁRIO --- */
-        #scene {
-            flex: 1;
-            background: #81ecec; /* Céu */
-            position: relative;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            border-bottom: 4px solid #333;
-            overflow: hidden;
-        }
-
-        /* Chão */
-        #floor {
-            position: absolute;
-            bottom: 0;
-            width: 100%;
-            height: 30%;
-            background: #6c5ce7;
-            border-top: 4px solid #333;
-        }
-
-        /* O PET */
-        #pet {
-            font-size: 8rem;
-            position: relative;
-            z-index: 2;
-            cursor: pointer;
-            filter: drop-shadow(4px 4px 0px rgba(0,0,0,0.3));
-            animation: float 3s ease-in-out infinite;
-            transition: transform 0.2s;
-        }
-
-        #pet.sad { filter: grayscale(0.8) drop-shadow(4px 4px 0px rgba(0,0,0,0.3)); animation: shake 0.5s infinite; }
-        #pet:active { transform: scale(0.9); }
-
-        @keyframes float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-20px); }
-        }
-        @keyframes shake {
-            0% { transform: translate(1px, 1px) rotate(0deg); }
-            10% { transform: translate(-1px, -2px) rotate(-1deg); }
-            20% { transform: translate(-3px, 0px) rotate(1deg); }
-            30% { transform: translate(3px, 2px) rotate(0deg); }
-            40% { transform: translate(1px, -1px) rotate(1deg); }
-            50% { transform: translate(-1px, 2px) rotate(-1deg); }
-            60% { transform: translate(-3px, 1px) rotate(0deg); }
-            70% { transform: translate(3px, 1px) rotate(-1deg); }
-            80% { transform: translate(-1px, -1px) rotate(1deg); }
-            90% { transform: translate(1px, 2px) rotate(0deg); }
-            100% { transform: translate(1px, -2px) rotate(-1deg); }
-        }
-
-        /* --- AÇÕES --- */
-        #actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            padding: 15px;
-            background: #eee;
-        }
-
-        button {
-            background: white;
-            border: 4px solid #333;
-            padding: 15px;
-            font-family: 'VT323', monospace;
-            font-size: 1.5rem;
-            cursor: pointer;
-            box-shadow: var(--shadow);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.1s, box-shadow 0.1s;
-        }
-
-        button:active {
-            transform: translate(4px, 4px);
-            box-shadow: 0 0 0;
-        }
-
-        button i { font-size: 2rem; margin-bottom: 5px; }
-
-        /* Cores dos botões */
-        .btn-feed { color: #d63031; }
-        .btn-clean { color: #0984e3; }
-        .btn-play { color: #00b894; }
-        .btn-sleep { color: #6c5ce7; }
-
-        /* --- LOG --- */
-        #log-container {
-            height: 120px;
-            background: #222;
-            color: #00ff00;
-            padding: 10px;
-            overflow-y: auto;
-            font-size: 1rem;
-            font-family: monospace;
-            border-top: 4px solid #333;
-        }
-        .log-entry { margin-bottom: 4px; border-bottom: 1px solid #333; padding-bottom: 2px; }
-
-        /* GAME OVER OVERLAY */
-        #game-over {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.9);
-            color: red;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-            display: none; /* Escondido por padrão */
-        }
-        #game-over h1 { font-size: 4rem; margin: 0; text-shadow: 4px 4px white; }
-        .btn-restart { margin-top: 20px; background: #00b894; color: white; border-color: white; }
+        #pet:active { transform: scale(1.3) rotate(5deg) !important; }
+        #pet.sad { animation: tremble 0.2s infinite linear; filter: grayscale(0.7); font-size: 7rem; }
+        #pet.dead { filter: grayscale(1); animation: none; transform: rotate(90deg); }
         
+        @keyframes bounce { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-20px) scale(1.05, 0.95); } }
+        @keyframes tremble { 0% { transform: translate(2px, 1px); } 50% { transform: translate(-2px, -1px); } 100% { transform: translate(2px, 1px); } }
+
+        #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 15px; background: #eee; }
+        button.action-btn {
+            background: white; border: 4px solid #333; padding: 10px;
+            font-family: inherit; font-size: 1.3rem; cursor: pointer;
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.2); transition: 0.1s;
+        }
+        button.action-btn:active { transform: translate(2px,2px); box-shadow: 0 0 0; }
+        
+        small { font-size: 0.8rem; color: #666; display: block; }
+
+        #console { height: 80px; background: #222; color: #00ff00; padding: 10px; overflow-y: auto; font-size: 0.9rem; border-top: 4px solid #333; }
+        .log-line { border-bottom: 1px solid #333; margin-bottom: 2px; }
+
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); color: red; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 10; }
+        #overlay h1 { font-size: 4rem; margin: 0; text-shadow: 2px 2px white; }
     </style>
 </head>
 <body>
 
     <div id="game-container">
-        
         <header>
             <div class="top-row">
-                <span id="pet-name" class="edit-name" onclick="renamePet()">Pixel</span>
-                <span>⭐ Lvl <span id="level">1</span> | 💰 <span id="coins">0</span></span>
+                <span id="level-display">⭐ Lvl 1</span>
+                <button id="btn-connect" class="btn-wallet" onclick="connectWallet()">🔌 Connect</button>
             </div>
-            
             <div class="status-bars">
-                <div class="bar-container">
-                    <span>🍖</span>
-                    <div class="progress-bg"><div id="bar-hunger" class="progress-fill" style="width: 100%;"></div></div>
-                </div>
-                <div class="bar-container">
-                    <span>🚿</span>
-                    <div class="progress-bg"><div id="bar-hygiene" class="progress-fill" style="width: 100%;"></div></div>
-                </div>
-                <div class="bar-container">
-                    <span>⚽</span>
-                    <div class="progress-bg"><div id="bar-fun" class="progress-fill" style="width: 100%;"></div></div>
-                </div>
+                <div class="bar-row"><span>🍖</span><div class="bar-bg"><div id="fill-hunger" class="fill" style="background:#ff7675; width: 100%"></div></div></div>
+                <div class="bar-row"><span>⚽</span><div class="bar-bg"><div id="fill-fun" class="fill" style="background:#55efc4; width: 100%"></div></div></div>
+                <div class="bar-row"><span>🚿</span><div class="bar-bg"><div id="fill-clean" class="fill" style="background:#74b9ff; width: 100%"></div></div></div>
             </div>
         </header>
 
         <div id="scene">
-            <div id="pet">👾</div> <div id="floor"></div>
+            <div id="pet">👾</div>
         </div>
 
         <div id="actions">
-            <button class="btn-feed" onclick="action('feed')">
-                <i>🍖</i> Comer
-            </button>
-            <button class="btn-clean" onclick="action('clean')">
-                <i>🧽</i> Limpar
-            </button>
-            <button class="btn-play" onclick="action('play')">
-                <i>🎮</i> Brincar
-            </button>
-            <button class="btn-sleep" onclick="action('sleep')">
-                <i>💤</i> Dormir
-            </button>
+            <button class="action-btn" onclick="web3Action('feed')">🍖 Feed<small>0.1 USDC</small></button>
+            <button class="action-btn" onclick="web3Action('play')">⚽ Play<small>0.1 USDC</small></button>
+            <button class="action-btn" onclick="localAction('clean')">🚿 Clean<small>Free</small></button>
+            <button class="action-btn" onclick="localAction('sleep')">💤 Sleep<small>Free</small></button>
         </div>
 
-        <div id="log-container" id="log">
-            </div>
-
-        <div id="game-over">
+        <div id="console">Loading ARC System...</div>
+        
+        <div id="overlay">
             <h1>GAME OVER</h1>
-            <p>Seu pet partiu para o mundo digital...</p>
-            <button class="btn-restart" onclick="restartGame()">REINICIAR</button>
+            <button class="action-btn" onclick="location.reload()">RESTART</button>
         </div>
-
     </div>
 
     <script>
-        // --- ESTADO DO JOGO ---
-        let gameState = {
-            name: "Pixel",
-            hunger: 100,
-            hygiene: 100,
-            fun: 100,
-            coins: 0,
-            level: 1,
-            xp: 0
-        };
+        const ARC_CHAIN_ID = "0x4cef52"; 
+        const GAME_WALLET = "0x000000000000000000000000000000000000dEaD";
+        
+        let provider, signer;
+        let stats = { hunger: 100, fun: 100, clean: 100, xp: 0, level: 1 };
+        let isDead = false;
 
-        // Configurações
-        const DECAY_RATE = 2; // Quanto perde a cada ciclo
-        const DECAY_TIME = 10000; // 10 segundos
-        let gameLoop;
-
-        // --- INICIALIZAÇÃO ---
+        // INICIALIZAÇÃO SEGURA
         window.onload = function() {
-            loadGame();
-            updateUI();
-            log("Jogo iniciado! Cuide do " + gameState.name);
-            gameLoop = setInterval(decay, DECAY_TIME);
+            log("System Check: HTML Loaded.");
+            if (typeof ethers === 'undefined') {
+                log("❌ ERROR: Ethers.js not found!");
+            } else {
+                log("✅ System Ready. Click Connect.");
+            }
         };
 
-        // --- SISTEMA DE SALVAMENTO ---
-        function saveGame() {
-            localStorage.setItem('pixelPetSave', JSON.stringify(gameState));
-        }
+        setInterval(() => {
+            if(isDead) return;
+            stats.hunger -= 2; stats.fun -= 2; stats.clean -= 2;
+            checkStatus(); updateUI();
+        }, 3000); 
 
-        function loadGame() {
-            const save = localStorage.getItem('pixelPetSave');
-            if (save) {
-                gameState = JSON.parse(save);
-            }
-        }
-
-        // --- LÓGICA DO JOGO ---
-        function decay() {
-            // Perde status com o tempo
-            changeStat('hunger', -DECAY_RATE);
-            changeStat('hygiene', -DECAY_RATE);
-            changeStat('fun', -DECAY_RATE);
+        async function connectWallet() {
+            if (!window.ethereum) return log("❌ Install MetaMask or Rabby!");
             
-            checkGameOver();
-            updateUI();
-            saveGame();
-        }
-
-        function action(type) {
-            if (isGameOver()) return;
-
-            // Animação visual rápida
-            const pet = document.getElementById('pet');
-            pet.style.transform = "scale(1.2)";
-            setTimeout(() => pet.style.transform = "scale(1)", 200);
-
-            switch(type) {
-                case 'feed':
-                    changeStat('hunger', 20);
-                    changeStat('hygiene', -5);
-                    addCoins(2);
-                    log(`${gameState.name} comeu! (+20 Fome)`);
-                    break;
-                case 'clean':
-                    changeStat('hygiene', 20);
-                    changeStat('fun', -5);
-                    addCoins(2);
-                    log(`${gameState.name} tomou banho! (+20 Higiene)`);
-                    break;
-                case 'play':
-                    changeStat('fun', 20);
-                    changeStat('hunger', -10);
-                    addCoins(3);
-                    log(`${gameState.name} brincou! (+20 Diversão)`);
-                    break;
-                case 'sleep':
-                    changeStat('hunger', 10);
-                    changeStat('hygiene', 10);
-                    changeStat('fun', 10);
-                    addCoins(1);
-                    log(`${gameState.name} dormiu um pouco. (+10 Tudo)`);
-                    break;
-            }
-            saveGame();
-            updateUI();
-        }
-
-        function changeStat(stat, value) {
-            gameState[stat] += value;
-            if (gameState[stat] > 100) gameState[stat] = 100;
-            if (gameState[stat] < 0) gameState[stat] = 0;
-        }
-
-        function addCoins(amount) {
-            gameState.coins += amount;
-            gameState.xp += amount; // Usa moedas como XP para simplificar
+            log("🔌 Connecting...");
             
-            // Level Up: A cada 50 moedas ganhas
-            if (gameState.xp >= 50) {
-                gameState.level++;
-                gameState.xp = 0; // Reseta XP para o próximo nível
-                alert("🎉 LEVEL UP! " + gameState.name + " subiu para o nível " + gameState.level + "!");
-                log("⏫ LEVEL UP!");
-                playSound('levelup'); 
+            try {
+                // Tenta conectar
+                provider = new ethers.BrowserProvider(window.ethereum);
+                
+                // Pede permissão
+                await provider.send("eth_requestAccounts", []);
+                
+                const network = await provider.getNetwork();
+                log("Network Detected: " + network.chainId);
+
+                if ("0x" + network.chainId.toString(16) !== ARC_CHAIN_ID) {
+                    try {
+                        await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARC_CHAIN_ID }] });
+                    } catch (err) {
+                        log("⚠️ Please switch to ARC Network manually.");
+                    }
+                }
+                
+                signer = await provider.getSigner();
+                const addr = await signer.getAddress();
+                document.getElementById("btn-connect").innerText = "✅ " + addr.slice(0,6);
+                document.getElementById("btn-connect").classList.add("connected");
+                log("🔗 Connected Success!");
+            } catch (e) { 
+                log("❌ Connection Failed: " + e.message);
+                console.error(e);
             }
         }
 
-        function renamePet() {
-            const newName = prompt("Novo nome para o Pet:", gameState.name);
-            if (newName) {
-                gameState.name = newName;
-                updateUI();
-                saveGame();
-            }
+        async function web3Action(type) {
+            if (!signer) return alert("Please connect wallet first!");
+            if (isDead) return;
+
+            const cost = ethers.parseUnits("0.1", 18);
+            log(`⏳ Paying 0.1 USDC to ${type}...`);
+            animPet("⏳");
+            
+            try {
+                const tx = await signer.sendTransaction({ to: GAME_WALLET, value: cost });
+                log("🔄 Blockchain confirm...");
+                await tx.wait(); 
+                
+                if(type === 'feed') { stats.hunger = 100; log("✅ Pet Fed!"); animPet("😋"); }
+                if(type === 'play') { stats.fun = 100; log("✅ Pet Played!"); animPet("😆"); }
+                addXP(10); updateUI();
+            } catch (e) { log("❌ Transaction Error."); animPet("👾"); }
         }
 
-        // --- INTERFACE E VISUAL ---
+        function localAction(type) {
+            if (isDead) return;
+            if(type === 'clean') { stats.clean = 100; log("🚿 Pet cleaned."); animPet("✨"); }
+            if(type === 'sleep') { stats.hunger -= 10; stats.fun += 5; log("💤 Pet slept."); animPet("😴"); }
+            updateUI();
+        }
+
         function updateUI() {
-            document.getElementById('pet-name').innerText = gameState.name;
-            document.getElementById('level').innerText = gameState.level;
-            document.getElementById('coins').innerText = gameState.coins;
+            if(stats.hunger < 0) stats.hunger = 0;
+            if(stats.fun < 0) stats.fun = 0;
+            if(stats.clean < 0) stats.clean = 0;
 
-            // Atualiza barras
-            updateBar('bar-hunger', gameState.hunger);
-            updateBar('bar-hygiene', gameState.hygiene);
-            updateBar('bar-fun', gameState.fun);
+            document.getElementById('fill-hunger').style.width = stats.hunger + "%";
+            document.getElementById('fill-fun').style.width = stats.fun + "%";
+            document.getElementById('fill-clean').style.width = stats.clean + "%";
+            document.getElementById('level-display').innerText = "⭐ Lvl " + stats.level;
 
-            // Muda expressão do Pet
-            const pet = document.getElementById('pet');
-            if (gameState.hunger < 30 || gameState.hygiene < 30 || gameState.fun < 30) {
-                pet.innerText = "🤢"; // Doente/Triste
-                pet.classList.add('sad');
+            checkColor('fill-hunger', stats.hunger);
+            checkColor('fill-fun', stats.fun);
+            checkColor('fill-clean', stats.clean);
+
+            const pet = document.getElementById("pet");
+            if (stats.hunger < 30 || stats.fun < 30 || stats.clean < 30) {
+                if(!pet.classList.contains('sad')) { pet.classList.add('sad'); pet.innerText = "🤢"; }
             } else {
-                pet.innerText = "👾"; // Normal
-                pet.classList.remove('sad');
+                if(pet.classList.contains('sad')) { pet.classList.remove('sad'); pet.innerText = "👾"; }
             }
         }
 
-        function updateBar(id, value) {
-            const bar = document.getElementById(id);
-            bar.style.width = value + "%";
-            
-            // Muda cor se estiver crítico
-            if (value < 30) {
-                bar.style.backgroundColor = "red";
-            } else {
-                // Restaura cores originais
-                if(id === 'bar-hunger') bar.style.backgroundColor = "#ff7675";
-                if(id === 'bar-hygiene') bar.style.backgroundColor = "#74b9ff";
-                if(id === 'bar-fun') bar.style.backgroundColor = "#55efc4";
-            }
+        function checkColor(id, val) {
+            const el = document.getElementById(id);
+            if(val < 30) el.style.background = "red";
+            else if(id.includes('hunger')) el.style.background = "#ff7675";
+            else if(id.includes('fun')) el.style.background = "#55efc4";
+            else el.style.background = "#74b9ff";
         }
 
-        function log(msg) {
-            const container = document.getElementById('log-container');
-            const div = document.createElement('div');
-            div.className = 'log-entry';
-            const time = new Date().toLocaleTimeString();
-            div.innerText = `[${time}] ${msg}`;
-            container.prepend(div); // Adiciona no topo
-            
-            // Mantém apenas os últimos 20
-            if (container.children.length > 20) {
-                container.removeChild(container.lastChild);
-            }
-        }
-
-        // --- GAME OVER ---
-        function checkGameOver() {
-            if (gameState.hunger <= 0 || gameState.hygiene <= 0 || gameState.fun <= 0) {
-                clearInterval(gameLoop);
-                document.getElementById('game-over').style.display = 'flex';
+        function checkStatus() {
+            if (stats.hunger <= 0 || stats.fun <= 0 || stats.clean <= 0) {
+                isDead = true;
+                document.getElementById("overlay").style.display = "flex";
+                document.getElementById("pet").classList.add("dead");
+                document.getElementById("pet").classList.remove("sad"); 
                 log("💀 GAME OVER.");
             }
         }
 
-        function isGameOver() {
-            return document.getElementById('game-over').style.display === 'flex';
+        function addXP(amount) {
+            stats.xp += amount;
+            if(stats.xp >= 50) { stats.level++; stats.xp = 0; log("🎉 LEVEL UP!"); animPet("😎"); }
         }
 
-        function restartGame() {
-            localStorage.removeItem('pixelPetSave');
-            location.reload();
-        }
-        
-        // Som simples (opcional)
-        function playSound(type) {
-            // Em navegadores modernos, áudio precisa de interação do usuário primeiro.
-            // Aqui seria implementado um som de beep simples.
+        function animPet(emoji) {
+            const p = document.getElementById("pet");
+            if(p.classList.contains('sad') || isDead) return; 
+            p.innerText = emoji;
+            setTimeout(() => { if(!p.classList.contains('sad') && !isDead) p.innerText = "👾"; }, 1500);
         }
 
+        function log(msg) {
+            const d = document.getElementById("console");
+            d.innerHTML += `<div class="log-line">> ${msg}</div>`;
+            d.scrollTop = d.scrollHeight;
+        }
     </script>
 </body>
 </html>
